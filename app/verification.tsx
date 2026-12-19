@@ -225,7 +225,7 @@ export default function Verification() {
     try {
       setPhase(current => current === "loading" ? "ready" : current);
       const widget = renderCaptcha(sdk.api, widgetRef.current, sdk.config,
-        widgetTheme, {
+        { locale: widgetLocale, theme: widgetTheme }, {
           solved: token => update("solved", token),
           expired: () => update("ready"),
           failed: () => update("failed"),
