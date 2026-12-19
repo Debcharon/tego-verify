@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { renderCaptcha } from "../lib/captcha-widget";
 import type { CaptchaAPI, CaptchaConfig } from "../lib/captcha-widget";
+import { readPreferences, savePreference } from "../lib/preferences";
 import type { Appearance, Locale, Theme } from "../lib/preferences";
 import Flight from "./flight";
 import Toolbar from "./toolbar";
@@ -105,11 +106,13 @@ export default function Verification() {
 
   function changeLocale(next: Locale) {
     setLocale(next);
+    savePreference("locale", next);
   }
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     setPreferredTheme(next);
+    savePreference("theme", next);
   }
 
   async function copyCommand() {
@@ -122,7 +125,9 @@ export default function Verification() {
   }
 
   useLayoutEffect(() => {
-    setLocale(navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en");
+    const saved = readPreferences(navigator.language);
+    setLocale(saved.locale);
+    setPreferredTheme(saved.theme);
     setClientTheme(matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
     const ticket = new URLSearchParams(window.location.search).get("challenge");
     if (ticket && ticket.length <= 256) {
