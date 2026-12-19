@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const result = await verifySubmission(input, config, Math.floor(Date.now() / 1000));
+  const result = await verifySubmission(input, config);
   if (result.status !== 200) {
     console.warn("verification rejected", {
       provider: config.provider,
