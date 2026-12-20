@@ -6,6 +6,8 @@
 
 [tego](https://github.com/Debcharon/tego) 的可选 Telegram Mini App 验证页面，使用 Next.js App Router 和两个 Node.js Route Handler 部署在 Vercel。无外框的页面可显示 Cloudflare Turnstile 或 hCaptcha。服务端验证 CAPTCHA 响应及机器人签发的挑战，再返回短期有效的签名凭证。机器人继续通过长轮询运行，不需要公开 HTTP 接口。
 
+页面会在当前浏览器或 Telegram WebView 中分别保存手动选择的语言和主题。未选择时，语言跟随浏览器，主题优先跟随 Telegram，其次跟随系统。切换时，未完成的验证码会重新加载，已完成的验证在过期前仍可提交。禁用本地存储时，偏好仅在当前页面生效。
+
 ## 部署
 
 上方按钮会从本仓库创建**新的** Vercel 项目，不会重新部署已有项目。创建项目后，按下文配置所选 CAPTCHA 服务及生产域名所需的环境变量，再部署一次，使运行时读取这些配置。已连接 Git 的项目在生产分支更新后会自动部署。
@@ -44,8 +46,8 @@ Vercel 部署获得公开地址后，在机器人运行环境中设置以下变�
 ## 验证流程
 
 1. 机器人签发绑定用户和随机 nonce 的挑战（有效期 10 分钟）。
-2. 网页 API 验证挑战的 HMAC 和 CAPTCHA，成功后返回签名凭证（有效期 5 分钟）。Turnstile 校验域名及 `tego_verify` action；hCaptcha 提交预期 sitekey，其返回的 hostname 仅用于诊断。
-3. 机器人核对凭证中的用户 ID 与 `web_app_data` 发送者，并原子消费对应挑战。用户随后重新发送原消息。
+2. 网页 API 验证挑战的 HMAC 和 CAPTCHA，成功后返回签名凭证，有效期最长 5 分钟且不超过挑战的到期时间。调用验证码服务前后均需剩余超过 30 秒，否则请在聊天中发送 `/start` 获取新按钮。Turnstile 校验域名及 `tego_verify` action；hCaptcha 提交预期 sitekey，其返回的 hostname 仅用于诊断。
+3. 机器人核对凭证中的用户 ID 与 `web_app_data` 发送者，并原子消费对应挑战。网页仅提示已提交。收到机器人验证成功的确认后，再重新发送原消息。
 
 键盘按钮 Mini App 没有 Telegram initData，页面无法直接识别发送者。配置缺失或验证服务不可用时，验证会被拒绝。
 

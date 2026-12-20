@@ -1,6 +1,10 @@
 import type { Configuration } from "./config";
 import { parseTicket, signTicket } from "./protocol";
 
+// Reserve time for WebApp.sendData and the bot's update loop.
+const deliveryMarginSeconds = 30;
+const invalidTicket = { status: 403, error: "Verification link is invalid or expired", code: "invalid_ticket" };
+
 const siteverifyURLs: Record<string, string> = {
   turnstile: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
   hcaptcha: "https://api.hcaptcha.com/siteverify",
@@ -28,7 +32,7 @@ type SiteverifyFetch = (
 export async function verifySubmission(
   input: unknown,
   config: Configuration,
-  now: number,
+  now: () => number = () => Math.floor(Date.now() / 1000),
   fetchSiteverify: SiteverifyFetch = fetch,
 ): Promise<VerificationResult> {
   if (!input || typeof input !== "object" || !("challenge" in input) || !("token" in input) ||
@@ -38,10 +42,9 @@ export async function verifySubmission(
     return { status: 400, error: "Invalid request", code: "invalid_request" };
   }
   const submission = input as Submission;
-  const challenge = parseTicket(submission.challenge, "c", config.key, now);
-  if (!challenge) {
-    return { status: 403, error: "Verification link is invalid or expired", code: "invalid_ticket" };
-  }
+  const startedAt = now();
+  const challenge = parseTicket(submission.challenge, "c", config.key, startedAt);
+  if (!challenge || challenge.expiresAt <= startedAt + deliveryMarginSeconds) return invalidTicket;
   const siteverifyURL = siteverifyURLs[config.provider];
   if (!siteverifyURL) return { status: 503, error: "Verification is not configured", code: "invalid_provider" };
   let result;
@@ -74,8 +77,11 @@ export async function verifySubmission(
   if (config.provider === "turnstile" && result.action !== "tego_verify") {
     return { status: 403, error: "Challenge failed", code: "action_mismatch" };
   }
+  const issuedAt = now();
+  if (challenge.expiresAt <= issuedAt + deliveryMarginSeconds) return invalidTicket;
+  const expiresAt = Math.min(challenge.expiresAt, issuedAt + 300);
   return {
     status: 200,
-    proof: signTicket("p", challenge.userID, now + 300, challenge.nonce, config.key),
+    proof: signTicket("p", challenge.userID, expiresAt, challenge.nonce, config.key),
   };
 }

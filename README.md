@@ -6,6 +6,8 @@
 
 An optional Telegram Mini App for [tego](https://github.com/Debcharon/tego). It runs as a Next.js App Router page and two Node.js Route Handlers on Vercel. The frameless browser page displays either Cloudflare Turnstile or hCaptcha; the server verifies that provider's token and the bot's signed challenge, then returns a short-lived signed proof. The bot remains on long polling and needs no public HTTP endpoint.
 
+The page remembers explicit language and theme choices separately in the current browser or Telegram WebView. Defaults come from the browser language and Telegram theme, falling back to the system theme. Switching either setting reloads an unfinished CAPTCHA. A completed check remains valid until it expires. If local storage is blocked, choices last only for the current page.
+
 ## Deploy
 
 The button above clones this repository into a **new** Vercel project; it does not redeploy an existing project. After creation, set the environment variables below for the chosen CAPTCHA provider and production hostname, then deploy again so the runtime can use them. Existing Git-connected projects deploy updates when their production branch is updated.
@@ -44,8 +46,8 @@ For local development, copy the names from `.env.example` into an ignored `.env.
 ## How verification works
 
 1. The bot issues a signed challenge bound to the user and a random nonce (10 minutes).
-2. The API checks the challenge HMAC and CAPTCHA, then returns a signed proof (5 minutes). Turnstile checks the hostname and `tego_verify` action; hCaptcha submits the expected sitekey, while its reported hostname is diagnostic.
-3. The bot matches the proof's user ID to the `web_app_data` sender and atomically consumes the challenge. The user then sends the original message again.
+2. The API checks the challenge HMAC and CAPTCHA, then returns a signed proof valid for up to 5 minutes, capped at the challenge expiry. It checks for more than 30 seconds remaining both before and after contacting the CAPTCHA provider. If time runs out, send `/start` in the bot chat for a new button. Turnstile checks the hostname and `tego_verify` action; hCaptcha submits the expected sitekey, while its reported hostname is diagnostic.
+3. The bot matches the proof's user ID to the `web_app_data` sender and atomically consumes the challenge. The page confirms submission only. Wait for the bot to confirm verification before resending the original message.
 
 Keyboard-button Mini Apps have no Telegram initData, so the page cannot identify the sender directly. Missing configuration or provider failure rejects verification.
 
